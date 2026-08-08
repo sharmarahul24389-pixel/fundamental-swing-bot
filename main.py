@@ -2,7 +2,7 @@
 Fundamental Swing Bot — Standalone
 
 Strategy  : Envelope(200, 14%) + Knox Divergence (RSI 16, Momentum 20)
-Watchlist : 21 fundamentally screened large-cap US stocks
+Universe  : Full S&P 500 (~500 large-cap profitable US stocks)
 Signal    : Telegram message
 
 BUY  — price below lower Envelope band AND Knox bullish divergence
@@ -24,7 +24,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from config import TIMEZONE
 from notifier import send_startup, send_daily_summary, send_signal
 from scanner import scan_all
-from watchlist import WATCHLIST
+from universe import get_universe
 
 logging.basicConfig(
     level=logging.INFO,
@@ -63,11 +63,13 @@ def _already_sent(ticker: str, direction: str) -> bool:
 # ── Main scan ─────────────────────────────────────────────────────────────────
 
 def run_scan() -> None:
-    """Daily scan: check all 21 stocks, send Telegram for any setup triggered."""
+    """Daily scan: check all S&P 500 stocks, send Telegram for any setup triggered."""
     _load_state()
     today_str = str(date.today())
 
-    logger.info(f"=== Swing scan starting — {len(WATCHLIST)} stocks ===")
+    universe  = get_universe()
+    n_stocks  = len(universe)
+    logger.info(f"=== Swing scan starting — {n_stocks} stocks ===")
     results = scan_all()
 
     signals_sent = 0
@@ -85,7 +87,7 @@ def run_scan() -> None:
 
     _save_state()
 
-    send_daily_summary(scanned=len(WATCHLIST), signals=signals_sent)
+    send_daily_summary(scanned=n_stocks, signals=signals_sent)
     logger.info(f"=== Scan done: {signals_sent} signal(s) sent ===")
 
 
@@ -93,7 +95,7 @@ def run_scan() -> None:
 
 def main() -> None:
     _load_state()
-    send_startup(len(WATCHLIST))
+    send_startup(len(get_universe()))
 
     sched = BlockingScheduler(timezone=TIMEZONE)
 
