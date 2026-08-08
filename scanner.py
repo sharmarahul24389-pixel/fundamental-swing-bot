@@ -5,9 +5,13 @@ scanner.py — Bulk-download daily bars for the S&P 500 universe, run indicators
 Performance: downloads in batches of 100 tickers (one yf.download call per batch)
 so ~500 stocks complete in ~2-4 minutes instead of 10+ minutes per-ticker.
 
-Signal logic (same as the chart):
-  BUY  — price is currently BELOW the lower envelope band AND Knox bullish divergence
-  SELL — price is currently ABOVE the upper envelope band AND Knox bearish divergence
+Signal logic:
+  BUY  — price < lower band  AND Knox bullish div  AND SMA(200) sloping UP (not falling knife)
+  SELL — price > upper band  AND Knox bearish div  (profit booking for open longs)
+
+SMA slope filter (BUY only):
+  SMA(200) today must be >= SMA(200) 20 bars ago.
+  Skips stocks in sustained downtrends where mean-reversion fails.
 """
 
 import logging
@@ -27,6 +31,9 @@ _BATCH_SZ  = 100                              # tickers per yf.download call
 
 
 # ── Single-ticker analysis (called per ticker from a pre-downloaded batch) ────
+
+_SMA_SLOPE_BARS = 20   # compare SMA today vs 20 bars ago
+
 
 def _analyse(ticker: str, close: pd.Series) -> Optional[dict]:
     """
@@ -48,13 +55,19 @@ def _analyse(ticker: str, close: pd.Series) -> Optional[dict]:
     lo   = float(lower.iloc[-1])
     r    = float(rsi_s.iloc[-1])
 
+    # SMA slope: positive = rising, negative = falling
+    mid_prev      = float(mid.iloc[-1 - _SMA_SLOPE_BARS])
+    sma_slope_pct = (m - mid_prev) / mid_prev * 100 if mid_prev else 0.0
+    sma_rising    = sma_slope_pct >= 0
+
     below_lower = curr < lo
     above_upper = curr > u
 
     div = knox_divergence(close, rsi_s, mom_s)
 
     direction: Optional[str] = None
-    if below_lower and div["bullish"]:
+    if below_lower and div["bullish"] and sma_rising:
+        # SMA slope filter: only BUY when the 200-day SMA is flat or rising
         direction = "BUY"
     elif above_upper and div["bearish"]:
         direction = "SELL"
@@ -62,23 +75,37 @@ def _analyse(ticker: str, close: pd.Series) -> Optional[dict]:
     if direction is None:
         return None
 
+    # Signal strength score (for ranking top picks):
+    #   BUY  — deeper below band + fresher Knox + lower RSI = stronger
+    #   SELL — deeper above band + fresher Knox + higher RSI = stronger
+    if direction == "BUY":
+        pct_extreme = (lo - curr) / curr * 100          # how far below lower band
+        age         = div["bull_age"]
+        score       = pct_extreme * 0.5 + max(0, 10 - age) * 0.3 + max(0, 50 - r) * 0.2
+    else:
+        pct_extreme = (curr - u) / curr * 100            # how far above upper band
+        age         = div["bear_age"]
+        score       = pct_extreme * 0.5 + max(0, 10 - age) * 0.3 + max(0, r - 50) * 0.2
+
     return {
-        "ticker":      ticker,
-        "name":        ticker,          # enriched with company name after scan
-        "close":       round(curr, 2),
-        "upper":       round(u, 2),
-        "mid":         round(m, 2),
-        "lower":       round(lo, 2),
-        "rsi":         round(r, 1),
-        "below_lower": below_lower,
-        "above_upper": above_upper,
-        "bull_div":    div["bullish"],
-        "bear_div":    div["bearish"],
-        "bull_age":    div["bull_age"],
-        "bear_age":    div["bear_age"],
-        "bull_detail": div["bull_detail"],
-        "bear_detail": div["bear_detail"],
-        "direction":   direction,
+        "ticker":        ticker,
+        "name":          ticker,
+        "close":         round(curr, 2),
+        "upper":         round(u, 2),
+        "mid":           round(m, 2),
+        "lower":         round(lo, 2),
+        "rsi":           round(r, 1),
+        "sma_slope_pct": round(sma_slope_pct, 3),
+        "below_lower":   below_lower,
+        "above_upper":   above_upper,
+        "bull_div":      div["bullish"],
+        "bear_div":      div["bearish"],
+        "bull_age":      div["bull_age"],
+        "bear_age":      div["bear_age"],
+        "bull_detail":   div["bull_detail"],
+        "bear_detail":   div["bear_detail"],
+        "direction":     direction,
+        "score":         round(score, 3),
     }
 
 
