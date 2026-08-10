@@ -16,3 +16,4 @@ PIVOT_LEFT   = 5      # bars left of pivot for confirmation
 PIVOT_RIGHT  = 5      # bars right of pivot for confirmation
 DIV_LOOKBACK = 200    # max bars to search for divergence
 DIV_MAX_AGE  = 10     # 2nd pivot must be within this many bars to be fresh
+DIV_MIN_RSI  = 2.0    # RSI must differ by at least this many points to count as divergence

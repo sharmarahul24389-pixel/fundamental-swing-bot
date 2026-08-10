@@ -21,7 +21,7 @@ from config import (
     ENV_PERIOD, ENV_PCT,
     RSI_PERIOD, MOM_PERIOD,
     PIVOT_LEFT, PIVOT_RIGHT,
-    DIV_LOOKBACK, DIV_MAX_AGE,
+    DIV_LOOKBACK, DIV_MAX_AGE, DIV_MIN_RSI,
 )
 
 
@@ -124,7 +124,7 @@ def knox_divergence(
     if len(pl) >= 2:
         i1, i2 = pl[-2], pl[-1]        # i1 = older pivot, i2 = more recent
         price_lower = c[i2] < c[i1]
-        rsi_higher  = r[i2]  > r[i1]
+        rsi_higher  = r[i2]  > r[i1] + DIV_MIN_RSI
         mom_higher  = mo[i2] > mo[i1]
         if price_lower and (rsi_higher or mom_higher):
             age = last - i2
@@ -152,7 +152,7 @@ def knox_divergence(
     if len(ph) >= 2:
         i1, i2 = ph[-2], ph[-1]
         price_higher = c[i2] > c[i1]
-        rsi_lower    = r[i2]  < r[i1]
+        rsi_lower    = r[i2]  < r[i1] - DIV_MIN_RSI
         mom_lower    = mo[i2] < mo[i1]
         if price_higher and (rsi_lower or mom_lower):
             age = last - i2
