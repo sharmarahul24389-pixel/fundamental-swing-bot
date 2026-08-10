@@ -75,17 +75,22 @@ def _analyse(ticker: str, close: pd.Series) -> Optional[dict]:
     if direction is None:
         return None
 
-    # Signal strength score (for ranking top picks):
-    #   BUY  — deeper below band + fresher Knox + lower RSI = stronger
-    #   SELL — deeper above band + fresher Knox + higher RSI = stronger
+    _MAX_EXTREME_PCT = 10.0   # skip if price already moved >10% past the band
+
     if direction == "BUY":
         pct_extreme = (lo - curr) / curr * 100          # how far below lower band
         age         = div["bull_age"]
-        score       = pct_extreme * 0.5 + max(0, 10 - age) * 0.3 + max(0, 50 - r) * 0.2
+        if pct_extreme > _MAX_EXTREME_PCT:
+            logger.debug(f"{ticker}: BUY skipped — already {pct_extreme:.1f}% below lower band")
+            return None
+        score = pct_extreme * 0.5 + max(0, 10 - age) * 0.3 + max(0, 50 - r) * 0.2
     else:
         pct_extreme = (curr - u) / curr * 100            # how far above upper band
         age         = div["bear_age"]
-        score       = pct_extreme * 0.5 + max(0, 10 - age) * 0.3 + max(0, r - 50) * 0.2
+        if pct_extreme > _MAX_EXTREME_PCT:
+            logger.debug(f"{ticker}: SELL skipped — already {pct_extreme:.1f}% above upper band")
+            return None
+        score = pct_extreme * 0.5 + max(0, 10 - age) * 0.3 + max(0, r - 50) * 0.2
 
     return {
         "ticker":        ticker,
