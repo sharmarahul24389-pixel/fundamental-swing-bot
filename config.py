@@ -15,6 +15,7 @@ MOM_PERIOD   = 20     # Knox Momentum period
 PIVOT_LEFT   = 5      # bars left of pivot for confirmation
 PIVOT_RIGHT  = 5      # bars right of pivot for confirmation
 DIV_LOOKBACK = 200    # max bars to search for divergence
-DIV_MAX_AGE  = 10     # 2nd pivot must be within this many bars to be fresh
+DIV_MAX_AGE  = 7      # 2nd pivot must be within this many bars to be fresh
+                      # Min confirmed age = PIVOT_RIGHT (5), so age 5/6/7 = 3 days of signal life
 DIV_MIN_RSI  = 2.0    # RSI must differ by at least this many points to count as divergence
 DIV_MIN_MOM_PCT = 1.0 # Momentum must differ by at least this % of price to count as divergence
